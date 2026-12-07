@@ -1,0 +1,9 @@
+# Copy this file to the root of your YOLO-format dataset as data.yaml.
+train: train/images
+val: valid/images
+
+names:
+  0: KoNgap
+  1: Mo
+  2: Ngap
+  3: Nham
