@@ -1,26 +1,28 @@
-# Driver Drowsiness Detection
+# Hệ thống cảnh báo tài xế ngủ gật
 
-A Raspberry Pi 4 prototype that detects closed eyes and yawns with YOLOv8. It triggers a buzzer, displays warnings on an I²C LCD, and streams live video and detection statistics to a web dashboard.
+Nguyên mẫu chạy trên Raspberry Pi 4, dùng YOLOv8 để nhận diện mắt nhắm và ngáp. Hệ thống phát cảnh báo bằng còi, hiển thị trạng thái trên màn hình LCD I²C và truyền video trực tiếp cùng số liệu nhận diện lên bảng điều khiển web.
 
-Built by **Group 4, Industrial University of Ho Chi Minh City**, as an electronics engineering course project.
+Đồ án môn học ngành Kỹ thuật Điện tử của **Nhóm 4, Trường Đại học Công nghiệp Thành phố Hồ Chí Minh (IUH)**.
 
-## How it works
+## Nguyên lý hoạt động
 
 ```text
-Pi NoIR camera → Picamera2 → YOLOv8 + OpenCV → rolling detection window
-                                                ├─ GPIO buzzer + I²C LCD
-                                                ├─ Flask video + Socket.IO dashboard
-                                                └─ Optional Telegram alerts
+Camera Pi NoIR → Picamera2 → YOLOv8 và OpenCV → Cửa sổ trượt kết quả nhận diện
+                                                 ├─ Còi GPIO và màn hình LCD I²C
+                                                 ├─ Video qua Flask và bảng điều khiển qua Socket.IO
+                                                 └─ Cảnh báo qua Telegram (tùy chọn)
 ```
 
-The detector processes a frame about every 750 ms. The default window holds the six latest inference results. The monitor raises a drowsiness alert if at least half contain closed eyes, or a yawn alert if at least 30% contain yawns. The dashboard shows recent counts, the current alert and the session's activity history. It can adjust sensitivity and pause detection for 60 seconds.
+Cứ khoảng 750 ms, hệ thống chạy mô hình nhận diện trên một khung hình. Với cấu hình mặc định, hệ thống đánh giá sáu kết quả gần nhất sau khi đã thu đủ mẫu. Hệ thống báo ngủ gật nếu phát hiện mắt nhắm trong ít nhất một nửa số kết quả. Nếu chưa đạt ngưỡng này mà ít nhất 30% số kết quả có ngáp, hệ thống báo ngáp.
 
-## Run on a Raspberry Pi 4
+Bảng điều khiển hiển thị số lượt nhận diện gần đây, cảnh báo hiện tại và lịch sử hoạt động trong phiên. Người dùng có thể chỉnh độ nhạy hoặc tạm dừng nhận diện trong 60 giây.
 
-Use 64-bit Raspberry Pi OS, a camera compatible with Picamera2, an active-low buzzer or buzzer driver connected to **BCM 17**, and a 3.3 V-compatible PCF8574 LCD interface on **I²C bus 1**. The program defaults to LCD address **0x27**. The supplied [Proteus project](hardware/driver_system.pdsprj) and [3D enclosure](hardware/enclosure.stl) are the group's original design files.
+## Chạy trên Raspberry Pi 4
 
-1. Connect the camera and enable I²C in `sudo raspi-config`. Confirm the camera with `rpicam-hello --list-cameras` and the LCD address with `i2cdetect -y 1`.
-2. Open a terminal in the repository and install the dependencies.
+Dùng Raspberry Pi OS 64 bit, camera tương thích Picamera2, còi hoặc mạch điều khiển còi kích ở mức thấp nối với chân **BCM 17** và màn hình LCD dùng giao tiếp PCF8574 tương thích 3,3 V trên **bus I²C 1**. Địa chỉ LCD mặc định là **0x27**. [Tệp thiết kế Proteus](hardware/driver_system.pdsprj) và [vỏ 3D](hardware/enclosure.stl) là thiết kế gốc của nhóm.
+
+1. Kết nối camera, rồi bật I²C trong `sudo raspi-config`. Kiểm tra camera bằng `rpicam-hello --list-cameras` và địa chỉ LCD bằng `i2cdetect -y 1`.
+2. Mở cửa sổ dòng lệnh trong thư mục dự án và cài đặt các thư viện cần thiết.
 
    ```sh
    sudo apt update
@@ -30,50 +32,50 @@ Use 64-bit Raspberry Pi OS, a camera compatible with Picamera2, an active-low bu
    python -m pip install -r requirements.txt
    ```
 
-   Picamera2 uses Raspberry Pi OS's system `libcamera` bindings. [Raspberry Pi camera documentation](https://www.raspberrypi.com/documentation/accessories/camera-software.html)
+   Picamera2 dùng giao diện Python của `libcamera` do Raspberry Pi OS cung cấp. [Tài liệu camera Raspberry Pi](https://www.raspberrypi.com/documentation/accessories/camera-software.html)
 
-3. Place the original project `best.pt` at `models/best.pt` if you already have an authorized copy, or train a checkpoint using the recipe below. Then run:
+3. Nếu có quyền sử dụng tệp `best.pt` gốc của đồ án, đặt tệp tại `models/best.pt`. Bạn cũng có thể huấn luyện mô hình theo hướng dẫn bên dưới để tạo tệp trọng số. Sau đó chạy lệnh sau.
 
    ```sh
    python main.py
    ```
 
-4. Open [the local dashboard](http://127.0.0.1:5000) on the Pi. The browser loads the Socket.IO client from cdnjs.
+4. Trên Raspberry Pi, mở [bảng điều khiển cục bộ](http://127.0.0.1:5000). Trình duyệt tải thư viện Socket.IO từ cdnjs.
 
-### Configuration
+### Cấu hình
 
-Set these environment variables in the shell before launching the application.
+Đặt các biến môi trường sau trong cửa sổ dòng lệnh trước khi khởi động ứng dụng.
 
-| Variable | Default or behavior |
+| Biến | Giá trị mặc định hoặc cách sử dụng |
 | --- | --- |
-| `DROWSINESS_MODEL` | `models/best.pt` in this repository |
-| `DROWSINESS_HOST` | `127.0.0.1`; use `0.0.0.0` for access on a trusted LAN and set a dashboard password |
+| `DROWSINESS_MODEL` | `models/best.pt` trong thư mục dự án |
+| `DROWSINESS_HOST` | `127.0.0.1`. Đặt `0.0.0.0` và cấu hình mật khẩu để truy cập từ mạng LAN tin cậy |
 | `DROWSINESS_PORT` | `5000` |
 | `DROWSINESS_DASHBOARD_USER` | `dashboard` |
-| `DROWSINESS_DASHBOARD_PASSWORD` | Required when listening beyond loopback; protects the video feed and dashboard controls |
+| `DROWSINESS_DASHBOARD_PASSWORD` | Bắt buộc khi cho phép truy cập từ máy khác. Mật khẩu bảo vệ luồng video và các chức năng điều khiển |
 | `DROWSINESS_BUZZER_BCM` | `17` |
 | `DROWSINESS_LCD_ADDRESS` | `0x27` |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Optional pair; enables detection-state notifications |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Đặt cả hai biến nếu muốn nhận thông báo khi trạng thái nhận diện thay đổi |
 
-For access beyond a trusted LAN, use an HTTPS reverse proxy or an SSH port forward. Keep credentials in the launch environment.
+Để truy cập từ bên ngoài mạng LAN tin cậy, dùng máy chủ proxy ngược qua HTTPS hoặc chuyển tiếp cổng qua SSH. Lưu thông tin xác thực trong môi trường khởi chạy ứng dụng.
 
-## Train the detector
+## Huấn luyện mô hình
 
-Copy [`training/data.example.yaml`](training/data.example.yaml) to the root of your YOLO-format dataset as `data.yaml`. The file expects `train/images` and `valid/images`, with matching label directories. Keep the original class order `KoNgap`, `Mo`, `Ngap`, `Nham`. Runtime alerts use `Nham` (closed eyes) and `Ngap` (yawn).
+Sao chép [`training/data.example.yaml`](training/data.example.yaml) vào thư mục gốc của bộ dữ liệu định dạng YOLO và đổi tên thành `data.yaml`. Đặt ảnh vào `train/images` và `valid/images`, kèm các thư mục nhãn tương ứng. Giữ thứ tự lớp gốc `KoNgap`, `Mo`, `Ngap`, `Nham`. Hệ thống dùng hai lớp `Nham` (mắt nhắm) và `Ngap` (ngáp) để phát cảnh báo.
 
 ```sh
 python training/train.py --data /path/to/dataset/data.yaml --device cpu
 ```
 
-Use `--device 0` on a machine with a compatible CUDA installation. Copy `runs/detect/drowsy_v1_safe/weights/best.pt` to `models/best.pt` or set `DROWSINESS_MODEL` to that checkpoint. The training data, pretrained group checkpoint and original camera footage are maintained separately.
+Dùng `--device 0` trên máy có cài đặt CUDA tương thích. Sao chép `runs/detect/drowsy_v1_safe/weights/best.pt` vào `models/best.pt` hoặc đặt `DROWSINESS_MODEL` trỏ tới tệp trọng số đó. Nhóm lưu riêng dữ liệu huấn luyện, tệp trọng số gốc và video ghi từ camera.
 
-## Repository layout
+## Cấu trúc kho mã
 
-| Path | Contents |
+| Đường dẫn | Nội dung |
 | --- | --- |
-| `main.py` | Camera capture, inference, alerts and Flask/Socket.IO server |
-| `templates/index.html` | Vietnamese-language live dashboard |
-| `training/` | Training script and dataset layout |
-| `hardware/` | Proteus design and STL enclosure |
+| `main.py` | Thu hình từ camera, chạy nhận diện, phát cảnh báo và cung cấp dữ liệu qua Flask/Socket.IO |
+| `templates/index.html` | Bảng điều khiển trực tiếp bằng tiếng Việt |
+| `training/` | Mã huấn luyện và cấu hình mẫu cho bộ dữ liệu |
+| `hardware/` | Thiết kế Proteus và mô hình vỏ định dạng STL |
 
-The project is a coursework prototype. Assess the recognition behavior with your own camera, lighting, mounting position and hardware before using it outside a lab.
+Đây là nguyên mẫu của đồ án môn học. Hãy kiểm tra khả năng nhận diện với camera, điều kiện ánh sáng, vị trí lắp và phần cứng thực tế trước khi sử dụng ngoài phòng thí nghiệm.
